@@ -1,0 +1,22 @@
+name: CD
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Build and push Docker image
+        run: |
+          echo "Build and push to registry"
+          docker build -t ${{ github.repository }}:${{ github.ref_name }} .
+      
+      - name: Deploy
+        run: |
+          echo "Deploy to environment"
