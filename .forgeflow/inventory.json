@@ -1,0 +1,161 @@
+{
+  "inventory": [
+    {
+      "path": "pytest.ini",
+      "filename": "pytest.ini",
+      "language": "INI",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 102
+    },
+    {
+      "path": "requirements.txt",
+      "filename": "requirements.txt",
+      "language": "Text",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 72
+    },
+    {
+      "path": "Dockerfile",
+      "filename": "Dockerfile",
+      "language": "Docker",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 825
+    },
+    {
+      "path": "pyproject.toml",
+      "filename": "pyproject.toml",
+      "language": "TOML",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 247
+    },
+    {
+      "path": "README.md",
+      "filename": "README.md",
+      "language": "Markdown",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 1271
+    },
+    {
+      "path": "requirements-dev.txt",
+      "filename": "requirements-dev.txt",
+      "language": "Text",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 78
+    },
+    {
+      "path": ".gitignore",
+      "filename": ".gitignore",
+      "language": "Git Config",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 277
+    },
+    {
+      "path": "docker-compose.yml",
+      "filename": "docker-compose.yml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 870
+    },
+    {
+      "path": ".env.example",
+      "filename": ".env.example",
+      "language": "Other",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 198
+    },
+    {
+      "path": "tests/__init__.py",
+      "filename": "__init__.py",
+      "language": "Python",
+      "component_type": "test",
+      "component_name": "tests",
+      "size": 48
+    },
+    {
+      "path": "tests/test_main.py",
+      "filename": "test_main.py",
+      "language": "Python",
+      "component_type": "test",
+      "component_name": "tests",
+      "size": 454
+    },
+    {
+      "path": "src/__init__.py",
+      "filename": "__init__.py",
+      "language": "Python",
+      "component_type": "test",
+      "component_name": "src",
+      "size": 46
+    },
+    {
+      "path": "src/main.py",
+      "filename": "main.py",
+      "language": "Python",
+      "component_type": "test",
+      "component_name": "src",
+      "size": 272
+    }
+  ],
+  "summary": {
+    "primary_language": "Python",
+    "languages": {
+      "Python": {
+        "count": 4,
+        "percentage": 33.3
+      },
+      "Text": {
+        "count": 2,
+        "percentage": 16.7
+      },
+      "INI": {
+        "count": 1,
+        "percentage": 8.3
+      },
+      "Docker": {
+        "count": 1,
+        "percentage": 8.3
+      },
+      "TOML": {
+        "count": 1,
+        "percentage": 8.3
+      },
+      "Markdown": {
+        "count": 1,
+        "percentage": 8.3
+      },
+      "Git Config": {
+        "count": 1,
+        "percentage": 8.3
+      },
+      "YAML": {
+        "count": 1,
+        "percentage": 8.3
+      }
+    },
+    "frameworks": [
+      "Black",
+      "Docker Compose",
+      "Django",
+      "mypy",
+      "SQLAlchemy"
+    ],
+    "total_files": 13,
+    "components": {
+      "root": 9,
+      "tests": 2,
+      "src": 2
+    },
+    "types": {
+      "test": 13
+    }
+  }
+}
