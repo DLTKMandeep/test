@@ -6,27 +6,31 @@ kind: Kustomization
 namespace: test-staging
 
 resources:
-  - ../../base
+- ../../base
 
 commonLabels:
   app.kubernetes.io/environment: staging
 
 # Environment-specific patches
 patches:
-  - path: deployment-patch.yaml
-    target:
-      kind: Deployment
-      name: test
+- path: deployment-patch.yaml
+  target:
+    kind: Deployment
+    name: test
 
 # Environment-specific config
 configMapGenerator:
-  - name: test-config
-    behavior: merge
-    literals:
-      - ENVIRONMENT=staging
-      - LOG_LEVEL=info
+- behavior: merge
+  literals:
+  - ENVIRONMENT=staging
+  - LOG_LEVEL=info
+  name: test-config
 
 # Replicas by environment
 replicas:
-  - name: test
-    count: 2
+- count: 2
+  name: test
+images:
+- name: app
+  newName: ghcr.io/DLTKMandeep/test
+  newTag: b85500040db54aff5132a3fcf83cd9a255893a31
