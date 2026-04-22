@@ -32,3 +32,11 @@ build/
 .coverage
 htmlcov/
 .mypy_cache/
+
+# Added by ForgeFlow normalize
+desktop.ini
+*~
+.env.*.local
+*.env
+staging/
+.forgeflow/

@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: test-alerts
+spec:
+  groups:
+  - name: test.rules
+    rules:
+    - alert: testHighErrorRate
+      expr: sum(rate(http_requests_total{app="test",code=~"5.."}[5m])) / sum(rate(http_requests_total{app="test"}[5m]))
+        > 0.05
+      for: 5m
+      labels:
+        severity: page
+      annotations:
+        summary: test error rate > 5% for 5m
+    - alert: testHighLatency
+      expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{app="test"}[5m]))
+        by (le)) > 0.5
+      for: 10m
+      labels:
+        severity: warn
+      annotations:
+        summary: test p99 latency > 500ms for 10m
+    - alert: testPodCrashLooping
+      expr: rate(kube_pod_container_status_restarts_total{pod=~"test-.*"}[15m]) >
+        0
+      for: 5m
+      labels:
+        severity: page
+      annotations:
+        summary: test pod is crash-looping

@@ -1,0 +1,200 @@
+# =============================================================================
+# ForgeFlow Generated — Infrastructure Workflow
+# Provisions AWS EKS, VPC, IAM via Terraform.
+# Triggers automatically when terraform files change — no desktop tooling needed.
+#
+# After apply, captures Terraform outputs and stores them as GitHub
+# Actions variables so downstream workflows (bootstrap, deploy) can use them.
+# Then triggers bootstrap.yml to install ArgoCD on the new cluster.
+#
+# Required secrets (set ONCE via scripts/setup-github.sh, never again):
+#   AWS_ACCESS_KEY_ID     IAM access key
+#   AWS_SECRET_ACCESS_KEY IAM secret key
+#   AWS_REGION            Target region (e.g. us-east-1)
+#   GH_PAT                GitHub PAT with repo+secrets scope (for writing back secrets)
+# =============================================================================
+name: Infrastructure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infrastructure/terraform/**'
+  workflow_dispatch:
+    inputs:
+      destroy:
+        description: 'Destroy infrastructure (type "destroy" to confirm)'
+        required: false
+        default: ''
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false   # Never cancel infra changes mid-flight
+
+env:
+  TF_DIR: infrastructure/terraform
+  # S3 bucket for Terraform state — derived from repo name (no manual setup needed)
+  TF_STATE_BUCKET: ${{ github.repository_owner }}-${{ github.event.repository.name }}-tfstate
+  TF_STATE_KEY: infrastructure/terraform.tfstate
+
+jobs:
+  terraform:
+    name: "🏗️ Terraform ${{ github.event_name == 'pull_request' && 'Plan' || 'Apply' }}"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # Post plan output as PR comment
+      id-token: write        # For OIDC (future)
+    outputs:
+      eks_cluster_name: ${{ steps.outputs.outputs.eks_cluster_name }}
+      infra_changed: ${{ steps.apply.outputs.infra_changed }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.0"
+          terraform_wrapper: false   # Cleaner output for capture
+
+      # ── Ensure S3 state bucket exists (idempotent — safe to run every time) ──
+      - name: Bootstrap Terraform state bucket
+        run: |
+          REGION="${{ secrets.AWS_REGION }}"
+          BUCKET="${TF_STATE_BUCKET}"
+          echo "State bucket: $BUCKET"
+
+          # Create bucket if it doesn't exist
+          if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+            echo "Creating state bucket..."
+            if [ "$REGION" = "us-east-1" ]; then
+              aws s3api create-bucket --bucket "$BUCKET" --region "$REGION"
+            else
+              aws s3api create-bucket --bucket "$BUCKET" --region "$REGION" \
+                --create-bucket-configuration LocationConstraint="$REGION"
+            fi
+          fi
+
+          # Enable versioning and encryption (idempotent)
+          aws s3api put-bucket-versioning --bucket "$BUCKET" \
+            --versioning-configuration Status=Enabled
+          aws s3api put-bucket-encryption --bucket "$BUCKET" \
+            --server-side-encryption-configuration \
+            '{{"Rules":[{{"ApplyServerSideEncryptionByDefault":{{"SSEAlgorithm":"AES256"}}}}]}}}}'
+          aws s3api put-public-access-block --bucket "$BUCKET" \
+            --public-access-block-configuration \
+            'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
+
+          echo "✅ State bucket ready: $BUCKET"
+
+      - name: Terraform Init
+        run: |
+          cd $TF_DIR
+          terraform init \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=${TF_STATE_KEY}" \
+            -backend-config="region=${{ secrets.AWS_REGION }}" \
+            -backend-config="encrypt=true"
+
+      - name: Terraform Validate
+        run: cd $TF_DIR && terraform validate
+
+      - name: Terraform Plan
+        id: plan
+        run: |
+          cd $TF_DIR
+          terraform plan -out=tfplan -no-color 2>&1 | tee plan.txt
+          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+
+      # Post plan as PR comment so reviewers can see exactly what will change
+      - name: Post plan to PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('${{ env.TF_DIR }}/plan.txt', 'utf8');
+            const truncated = plan.length > 60000 ? plan.substring(0, 60000) + '\n... (truncated)' : plan;
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              issue_number: context.issue.number,
+              body: `## 🏗️ Terraform Plan\n\`\`\`\n${truncated}\n\`\`\``
+            }}}});
+
+      # ── Apply only on push to main (not PRs) ──
+      - name: Terraform Apply
+        id: apply
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          cd $TF_DIR
+          terraform apply tfplan
+          echo "infra_changed=true" >> $GITHUB_OUTPUT
+
+      # ── Terraform Destroy (only if explicitly requested via workflow_dispatch) ──
+      - name: Terraform Destroy
+        if: github.event.inputs.destroy == 'destroy'
+        run: |
+          cd $TF_DIR
+          terraform destroy -auto-approve
+          echo "⚠️ Infrastructure destroyed"
+
+      # ── Capture outputs and store as GitHub variables ──
+      - name: Capture Terraform outputs
+        id: outputs
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.inputs.destroy != 'destroy'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          cd $TF_DIR
+          EKS_CLUSTER_NAME=$(terraform output -raw eks_cluster_name)
+          VPC_ID=$(terraform output -raw vpc_id)
+
+          echo "eks_cluster_name=$EKS_CLUSTER_NAME" >> $GITHUB_OUTPUT
+
+          # Store as GitHub Actions variables (readable by all workflows, not sensitive)
+          gh variable set EKS_CLUSTER_NAME --body "$EKS_CLUSTER_NAME"
+          gh variable set VPC_ID           --body "$VPC_ID"
+          gh variable set AWS_REGION       --body "${{ secrets.AWS_REGION }}"
+
+          echo "✅ GitHub variables updated:"
+          echo "   EKS_CLUSTER_NAME = $EKS_CLUSTER_NAME"
+          echo "   VPC_ID           = $VPC_ID"
+
+  # ── After infra is provisioned, bootstrap ArgoCD automatically ──
+  trigger-bootstrap:
+    name: "🚀 Trigger ArgoCD Bootstrap"
+    runs-on: ubuntu-latest
+    needs: terraform
+    if: |
+      needs.terraform.outputs.infra_changed == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.inputs.destroy != 'destroy'
+    steps:
+      - name: Dispatch bootstrap workflow
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GH_PAT }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({{
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              workflow_id: 'bootstrap.yml',
+              ref: 'main',
+              inputs: {{
+                eks_cluster_name: '${{ needs.terraform.outputs.eks_cluster_name }}'
+              }}}}
+            }}}});
+            console.log('✅ Bootstrap workflow triggered');

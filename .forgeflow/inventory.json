@@ -41,6 +41,14 @@
       "size": 1271
     },
     {
+      "path": ".dockerignore",
+      "filename": ".dockerignore",
+      "language": "Other",
+      "component_type": "test",
+      "component_name": "root",
+      "size": 776
+    },
+    {
       "path": "requirements-dev.txt",
       "filename": "requirements-dev.txt",
       "language": "Text",
@@ -89,6 +97,230 @@
       "size": 454
     },
     {
+      "path": "docs/architecture.md",
+      "filename": "architecture.md",
+      "language": "Markdown",
+      "component_type": "test",
+      "component_name": "docs",
+      "size": 219
+    },
+    {
+      "path": "docs/api.md",
+      "filename": "api.md",
+      "language": "Markdown",
+      "component_type": "test",
+      "component_name": "docs",
+      "size": 206
+    },
+    {
+      "path": ".github/workflows/cd.yml",
+      "filename": "cd.yml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": ".github",
+      "size": 405
+    },
+    {
+      "path": ".github/workflows/forgeflow-ci.yml",
+      "filename": "forgeflow-ci.yml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": ".github",
+      "size": 2447
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "filename": "ci.yml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": ".github",
+      "size": 800
+    },
+    {
+      "path": "infrastructure/outputs.tf",
+      "filename": "outputs.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 2127
+    },
+    {
+      "path": "infrastructure/main.tf",
+      "filename": "main.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 3551
+    },
+    {
+      "path": "infrastructure/variables.tf",
+      "filename": "variables.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 3121
+    },
+    {
+      "path": "infrastructure/terraform.tfvars.example",
+      "filename": "terraform.tfvars.example",
+      "language": "Other",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 217
+    },
+    {
+      "path": "infrastructure/k8s/overlays/prod/kustomization.yaml",
+      "filename": "kustomization.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 565
+    },
+    {
+      "path": "infrastructure/k8s/overlays/prod/deployment-patch.yaml",
+      "filename": "deployment-patch.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 366
+    },
+    {
+      "path": "infrastructure/k8s/overlays/staging/kustomization.yaml",
+      "filename": "kustomization.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 577
+    },
+    {
+      "path": "infrastructure/k8s/overlays/staging/deployment-patch.yaml",
+      "filename": "deployment-patch.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 366
+    },
+    {
+      "path": "infrastructure/k8s/overlays/dev/kustomization.yaml",
+      "filename": "kustomization.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 562
+    },
+    {
+      "path": "infrastructure/k8s/overlays/dev/deployment-patch.yaml",
+      "filename": "deployment-patch.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 367
+    },
+    {
+      "path": "infrastructure/k8s/base/deployment.yaml",
+      "filename": "deployment.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 1451
+    },
+    {
+      "path": "infrastructure/k8s/base/kustomization.yaml",
+      "filename": "kustomization.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 286
+    },
+    {
+      "path": "infrastructure/k8s/base/service.yaml",
+      "filename": "service.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 256
+    },
+    {
+      "path": "infrastructure/k8s/base/hpa.yaml",
+      "filename": "hpa.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 924
+    },
+    {
+      "path": "infrastructure/k8s/base/configmap.yaml",
+      "filename": "configmap.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 175
+    },
+    {
+      "path": "infrastructure/argocd/application-staging.yaml",
+      "filename": "application-staging.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 892
+    },
+    {
+      "path": "infrastructure/argocd/application-prod.yaml",
+      "filename": "application-prod.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 877
+    },
+    {
+      "path": "infrastructure/argocd/appproject.yaml",
+      "filename": "appproject.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 1522
+    },
+    {
+      "path": "infrastructure/argocd/application-dev.yaml",
+      "filename": "application-dev.yaml",
+      "language": "YAML",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 872
+    },
+    {
+      "path": "infrastructure/modules/cluster/main.tf",
+      "filename": "main.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 4856
+    },
+    {
+      "path": "infrastructure/modules/network/main.tf",
+      "filename": "main.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 5766
+    },
+    {
+      "path": "infrastructure/modules/storage/main.tf",
+      "filename": "main.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 4303
+    },
+    {
+      "path": "infrastructure/modules/iam/main.tf",
+      "filename": "main.tf",
+      "language": "Terraform",
+      "component_type": "test",
+      "component_name": "infrastructure",
+      "size": 6173
+    },
+    {
       "path": "src/__init__.py",
       "filename": "__init__.py",
       "language": "Python",
@@ -106,56 +338,75 @@
     }
   ],
   "summary": {
-    "primary_language": "Python",
+    "primary_language": "YAML",
     "languages": {
+      "YAML": {
+        "count": 19,
+        "percentage": 48.7
+      },
+      "Terraform": {
+        "count": 7,
+        "percentage": 17.9
+      },
       "Python": {
         "count": 4,
-        "percentage": 33.3
+        "percentage": 10.3
+      },
+      "Markdown": {
+        "count": 3,
+        "percentage": 7.7
       },
       "Text": {
         "count": 2,
-        "percentage": 16.7
+        "percentage": 5.1
       },
       "INI": {
         "count": 1,
-        "percentage": 8.3
+        "percentage": 2.6
       },
       "Docker": {
         "count": 1,
-        "percentage": 8.3
+        "percentage": 2.6
       },
       "TOML": {
         "count": 1,
-        "percentage": 8.3
-      },
-      "Markdown": {
-        "count": 1,
-        "percentage": 8.3
+        "percentage": 2.6
       },
       "Git Config": {
         "count": 1,
-        "percentage": 8.3
-      },
-      "YAML": {
-        "count": 1,
-        "percentage": 8.3
+        "percentage": 2.6
       }
     },
     "frameworks": [
-      "Black",
       "Docker Compose",
       "Django",
+      "SQLAlchemy",
       "mypy",
-      "SQLAlchemy"
+      "Black"
     ],
-    "total_files": 13,
+    "total_files": 42,
     "components": {
-      "root": 9,
+      "infrastructure": 23,
+      "root": 10,
+      ".github": 3,
       "tests": 2,
+      "docs": 2,
       "src": 2
     },
     "types": {
-      "test": 13
+      "test": 42
+    },
+    "entry_points": [
+      "src/main.py"
+    ],
+    "git": {
+      "is_git_repo": true,
+      "branch": "master",
+      "commit_count": 2,
+      "last_commit": "2026-02-10 12:15:07 -0500",
+      "remotes": [
+        "origin"
+      ]
     }
   }
 }

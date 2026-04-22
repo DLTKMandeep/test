@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: test-cloudready
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: test-cloudready
+spec:
+  description: "test-cloudready project managed by ForgeFlow"
+  sourceRepos:
+    - 'https://github.com/org/repo.git'
+    - 'https://charts.helm.sh/stable'
+  destinations:
+    - namespace: test-cloudready-*
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: 'rbac.authorization.k8s.io'
+      kind: ClusterRole
+    - group: 'rbac.authorization.k8s.io'
+      kind: ClusterRoleBinding
+  namespaceResourceBlacklist:
+    - group: ''
+      kind: ResourceQuota
+    - group: ''
+      kind: LimitRange
+  roles:
+    - name: developer
+      description: Developer access to test-cloudready
+      policies:
+        - p, proj:test-cloudready:developer, applications, get, test-cloudready/*, allow
+        - p, proj:test-cloudready:developer, applications, sync, test-cloudready/*, allow
+      groups:
+        - test-cloudready-developers

@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: test-cloudready
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - environment: dev
+            replicas: "1"
+            cpu_request: "100m"
+            memory_request: "128Mi"
+          - environment: staging
+            replicas: "2"
+            cpu_request: "200m"
+            memory_request: "256Mi"
+          - environment: prod
+            replicas: "3"
+            cpu_request: "500m"
+            memory_request: "512Mi"
+  template:
+    metadata:
+      name: '{{app_name}-{{environment}'
+    spec:
+      project: test-cloudready
+      source:
+        repoURL: https://github.com/org/repo.git
+        targetRevision: HEAD
+        path: 'infrastructure/k8s/overlays/{{environment}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{app_name}-{{environment}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

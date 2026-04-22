@@ -1,0 +1,263 @@
+# =============================================================================
+# ForgeFlow Generated Deploy Pipeline
+# Full pilot-to-prod: build → staging → E2E gate → DAST → approval → prod → rollback
+# =============================================================================
+name: Deploy Pipeline
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        default: staging
+        type: choice
+        options: [staging, production]
+
+# Top-level permissions required for GHCR push on new repos
+permissions:
+  contents: write
+  packages: write
+  issues: write
+
+# Never cancel in-flight deploys — a deploy must always finish or roll back
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ===========================================================================
+  # 1 ── Build & push container image
+  # ===========================================================================
+  build:
+    name: 🏗️ Build & Push Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_tag: ${{ github.sha }}
+      image:     ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to:   type=gha,mode=max
+          provenance: true
+          sbom: true
+
+  # ===========================================================================
+  # 2 ── Deploy to staging (GitOps — update kustomize overlay)
+  # ===========================================================================
+  deploy-staging:
+    name: 🚀 Deploy → Staging
+    runs-on: ubuntu-latest
+    needs: build
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Update staging image tag
+        run: |
+          cd infrastructure/k8s/overlays/staging
+          kustomize edit set image app=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build.outputs.image_tag }}
+          git config user.name  "ForgeFlow Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "chore(deploy/staging): ${{ needs.build.outputs.image_tag }} [skip ci]"
+          git push
+
+      - name: Wait for ArgoCD sync
+        run: |
+          echo "⏳ Waiting 60s for ArgoCD to pick up staging update..."
+          sleep 60
+          echo "✅ Staging deployment triggered"
+          # If ArgoCD CLI is available:
+          # argocd app wait test-cloudready-staging --health --sync --timeout 300
+
+  # ===========================================================================
+  # 3 ── E2E tests against staging  (gate — must pass to reach prod)
+  # ===========================================================================
+  e2e-staging:
+    name: 🧪 E2E Gate → Staging
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+        run: npx playwright test --reporter=html
+
+      - name: Upload E2E report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report-${{ github.sha }}
+          path: playwright-report/
+          retention-days: 14
+
+  # ===========================================================================
+  # 4 ── DAST scan against staging  (gate — blocks on CRITICAL findings)
+  # ===========================================================================
+  dast-staging:
+    name: 🔒 DAST Gate → Staging
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    permissions:
+      issues: write
+    steps:
+      - name: OWASP ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.11.0
+        with:
+          target:       ${{ vars.STAGING_URL }}
+          fail_action:  true        # CRITICAL findings block the pipeline
+          issue_title:  "DAST Scan – ${{ github.sha }}"
+
+  # ===========================================================================
+  # 5 ── Production deployment  (requires manual approval via GitHub Environment)
+  # ===========================================================================
+  deploy-prod:
+    name: 🚀 Deploy → Production
+    runs-on: ubuntu-latest
+    needs: [e2e-staging, dast-staging]
+    environment: production          # ← required reviewers + wait timer enforced here
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          ref: main                  # Always deploy from latest main
+
+      - name: Update production image tag
+        run: |
+          cd infrastructure/k8s/overlays/prod
+          kustomize edit set image app=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build.outputs.image_tag }}
+          git config user.name  "ForgeFlow Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "chore(deploy/prod): ${{ needs.build.outputs.image_tag }} [skip ci]"
+          git push
+
+      - name: Wait for ArgoCD sync
+        run: |
+          echo "⏳ Waiting 90s for ArgoCD to pick up prod update..."
+          sleep 90
+          echo "✅ Production deployment triggered"
+
+  # ===========================================================================
+  # 6 ── Health check  (polls /health for up to 5 minutes)
+  # ===========================================================================
+  health-check:
+    name: ❤️ Health Check → Production
+    runs-on: ubuntu-latest
+    needs: deploy-prod
+    outputs:
+      healthy: ${{ steps.check.outputs.healthy }}
+    steps:
+      - name: Poll health endpoint
+        id: check
+        run: |
+          echo "healthy=false" >> $GITHUB_OUTPUT
+          for i in $(seq 1 10); do
+            status=$(curl -s -o /dev/null -w "%{http_code}}" "${{ vars.PROD_URL }}/health" || echo "000")
+            echo "Attempt $i/10: HTTP $status"
+            if [ "$status" = "200" ]; then
+              echo "healthy=true" >> $GITHUB_OUTPUT
+              echo "✅ Production is healthy"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "❌ Health check failed after 10 attempts"
+          exit 1
+
+  # ===========================================================================
+  # 7 ── Automatic rollback if health check fails
+  # ===========================================================================
+  rollback:
+    name: ⏪ Auto-Rollback Production
+    runs-on: ubuntu-latest
+    needs: health-check
+    if: failure()
+    permissions:
+      contents: write
+      issues:   write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 5
+
+      - name: Revert production image tag
+        run: |
+          git config user.name  "ForgeFlow Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git revert HEAD --no-edit
+          git push
+          echo "⏪ Production rolled back"
+
+      - name: Open incident issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.create({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              title: `🚨 Production rollback — ${{ github.sha }}`,
+              body: [
+                `Production deployment of \`${{ github.sha }}\` failed health checks.`,
+                `Auto-rollback completed.`,
+                ``,
+                `**Workflow run:** ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}`,
+              ].join("\n"),
+              labels: ["incident", "production", "auto-rollback"],
+            }})

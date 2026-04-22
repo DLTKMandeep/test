@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "created_at": "2026-04-22T15:25:47.761757Z",
+  "stage_runs": {
+    "discover": [
+      {
+        "status": "success",
+        "summary": "Discovered 42 files, primary language: YAML",
+        "findings_count": 7,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:25:47.994369Z"
+      }
+    ],
+    "normalize": [
+      {
+        "status": "success",
+        "summary": "Normalization complete [YAML]: 2 created, 1 fixed, 5 already correct",
+        "findings_count": 8,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:26:03.073579Z"
+      }
+    ],
+    "docs": [
+      {
+        "status": "success",
+        "summary": "Generated 3 documentation files for YAML project",
+        "findings_count": 3,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:26:18.110035Z"
+      }
+    ],
+    "iac": [
+      {
+        "status": "success",
+        "summary": "Generated AWS IAC artifacts for 'test' (7 files created)",
+        "findings_count": 1,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:26:33.264573Z"
+      }
+    ],
+    "cd": [
+      {
+        "status": "success",
+        "summary": "Generated CD configurations for test-cloudready (18 files created)",
+        "findings_count": 0,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:26:48.386741Z"
+      }
+    ],
+    "ci": [
+      {
+        "status": "success",
+        "summary": "Generated CI pipelines for test-cloudready",
+        "findings_count": 0,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:27:03.495434Z"
+      }
+    ],
+    "e2e": [
+      {
+        "status": "success",
+        "summary": "Generated E2E testing setup for test-cloudready",
+        "findings_count": 0,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:27:18.615371Z"
+      }
+    ],
+    "review": [
+      {
+        "status": "success",
+        "summary": "Reviewed 4 Python files: 0 complex functions, 0 long functions, 2 code smells, flake8: 2 issues",
+        "findings_count": 7,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:27:34.570496Z"
+      }
+    ],
+    "test": [
+      {
+        "status": "success",
+        "summary": "pytest: 0 passed, 0 failed, 0 errors in 0.0s",
+        "findings_count": 4,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:27:50.175561Z"
+      }
+    ],
+    "scan": [
+      {
+        "status": "success",
+        "summary": "No security issues found",
+        "findings_count": 0,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:28:09.865047Z"
+      }
+    ],
+    "deploy-intent": [
+      {
+        "status": "success",
+        "summary": "Captured deployment intent for test \u2192 gcp/gke-autopilot",
+        "findings_count": 0,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:28:25.067281Z"
+      }
+    ],
+    "deploy-design": [
+      {
+        "status": "success",
+        "summary": "Ran 7 personas \u2014 7 ok, 0 warn, 0 err. 26 artefacts written.",
+        "findings_count": 9,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:28:40.234929Z"
+      }
+    ],
+    "deploy-validate": [
+      {
+        "status": "success",
+        "summary": "7/7 checks passed",
+        "findings_count": 7,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:28:55.505282Z"
+      }
+    ],
+    "secrets": [
+      {
+        "status": "success",
+        "summary": "Generated comprehensive deployment guide, IAM policies, and secrets bootstrap for test_cloudready (AWS / GitHub Container Registry (ghcr.io)). Read docs/DEPLOYMENT_GUIDE.md for the full pre-flight \u2192 p",
+        "findings_count": 15,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:29:10.647311Z"
+      }
+    ],
+    "lifecycle": [
+      {
+        "status": "warning",
+        "summary": "Workflows: 0 created, 0 updated  |  Secrets: 5 auto-set, 4 manual  |  Environments: 0 ready",
+        "findings_count": 14,
+        "duration_s": 0.0,
+        "timestamp": "2026-04-22T15:29:39.841424Z"
+      }
+    ]
+  },
+  "intent_history": [],
+  "suggestions": {},
+  "overrides": {},
+  "updated_at": "2026-04-22T15:29:39.841492Z"
+}

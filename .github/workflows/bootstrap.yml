@@ -1,0 +1,249 @@
+# =============================================================================
+# ForgeFlow Generated — ArgoCD Bootstrap Workflow
+# Installs ArgoCD on the EKS cluster, wires it to this repo, installs the
+# External Secrets Operator, and writes ARGOCD_SERVER + ARGOCD_AUTH_TOKEN
+# back as GitHub secrets automatically — no developer intervention needed.
+#
+# Triggered automatically by infra.yml after Terraform provisions the cluster.
+# Can also be run manually: Actions → Bootstrap ArgoCD → Run workflow.
+#
+# Required secrets (already set by setup-github.sh):
+#   AWS_ACCESS_KEY_ID     IAM access key
+#   AWS_SECRET_ACCESS_KEY IAM secret key
+#   AWS_REGION            Target region
+#   GH_PAT                GitHub PAT with repo+secrets scope
+# =============================================================================
+name: Bootstrap ArgoCD
+
+on:
+  workflow_dispatch:
+    inputs:
+      eks_cluster_name:
+        description: EKS cluster name (leave blank to read from GitHub variable)
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      eks_cluster_name:
+        type: string
+        required: true
+
+concurrency:
+  group: bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: "🎛️ Bootstrap ArgoCD on EKS"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      # Resolve cluster name — use input, fall back to GitHub variable
+      - name: Resolve EKS cluster name
+        id: cluster
+        run: |
+          NAME="${{ inputs.eks_cluster_name }}"
+          if [ -z "$NAME" ]; then
+            NAME="${{ vars.EKS_CLUSTER_NAME }}"
+          fi
+          if [ -z "$NAME" ]; then
+            echo "❌ EKS_CLUSTER_NAME not provided. Run infra.yml first or pass it as input."
+            exit 1
+          fi
+          echo "name=$NAME" >> $GITHUB_OUTPUT
+          echo "Using cluster: $NAME"
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig \
+            --region ${{ secrets.AWS_REGION }} \
+            --name ${{ steps.cluster.outputs.name }}
+          kubectl cluster-info
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: '3.13.0'
+
+      # ── 1. Install ArgoCD ──────────────────────────────────────────────────
+      - name: Install ArgoCD
+        run: |
+          helm repo add argo https://argoproj.github.io/argo-helm --force-update
+
+          # Install or upgrade — idempotent
+          helm upgrade --install argocd argo/argo-cd \
+            --namespace argocd \
+            --create-namespace \
+            --set server.service.type=LoadBalancer \
+            --set configs.params."server\.insecure"=true \
+            --set configs.cm."application\.resourceTrackingMethod"=annotation \
+            --wait --timeout 8m
+
+          echo "✅ ArgoCD installed"
+
+      # ── 2. Wait for LoadBalancer to get a hostname ────────────────────────
+      - name: Wait for ArgoCD LoadBalancer
+        id: argocd_host
+        run: |
+          echo "Waiting for ArgoCD LoadBalancer hostname..."
+          for i in $(seq 1 30); do
+            HOST=$(kubectl -n argocd get svc argocd-server \
+              -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+            if [ -n "$HOST" ]; then
+              echo "host=$HOST" >> $GITHUB_OUTPUT
+              echo "✅ ArgoCD host: $HOST"
+              break
+            fi
+            echo "  attempt $i/30 — waiting 15s..."
+            sleep 15
+          done
+          if [ -z "$HOST" ]; then
+            echo "❌ Timed out waiting for LoadBalancer"
+            exit 1
+          fi
+
+      # ── 3. Get admin password and generate an API token ───────────────────
+      - name: Generate ArgoCD API token
+        id: argocd_token
+        run: |
+          # Get initial admin password
+          PASSWORD=$(kubectl -n argocd get secret argocd-initial-admin-secret \
+            -o jsonpath='{.data.password}' | base64 --decode)
+
+          # Download argocd CLI
+          curl -sSL -o /usr/local/bin/argocd \
+            https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+          chmod +x /usr/local/bin/argocd
+
+          # Login
+          HOST="${{ steps.argocd_host.outputs.host }}"
+          argocd login "$HOST" \
+            --username admin \
+            --password "$PASSWORD" \
+            --insecure \
+            --grpc-web
+
+          # Generate a non-expiring API token
+          TOKEN=$(argocd account generate-token \
+            --account admin \
+            --server "$HOST" \
+            --insecure \
+            --grpc-web)
+
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+          echo "✅ ArgoCD API token generated"
+
+      # ── 4. Write ArgoCD credentials back as GitHub secrets ────────────────
+      - name: Store ArgoCD secrets in GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          echo "${{ steps.argocd_token.outputs.token }}" | \
+            gh secret set ARGOCD_AUTH_TOKEN
+          echo "${{ steps.argocd_host.outputs.host }}" | \
+            gh secret set ARGOCD_SERVER
+
+          echo "✅ ARGOCD_SERVER and ARGOCD_AUTH_TOKEN written to GitHub secrets"
+          echo "   Downstream deploy.yml will use these automatically."
+
+      # ── 5. Register this repo with ArgoCD ─────────────────────────────────
+      - name: Register repository with ArgoCD
+        run: |
+          HOST="${{ steps.argocd_host.outputs.host }}"
+          REPO="https://github.com/${{ github.repository }}"
+
+          argocd repo add "$REPO" \
+            --username git \
+            --password "${{ secrets.GH_PAT }}" \
+            --server "$HOST" \
+            --insecure \
+            --grpc-web || true
+
+          echo "✅ Repository registered: $REPO"
+
+      # ── 6. Install External Secrets Operator ──────────────────────────────
+      - name: Install External Secrets Operator
+        run: |
+          helm repo add external-secrets https://charts.external-secrets.io --force-update
+          helm upgrade --install external-secrets external-secrets/external-secrets \
+            --namespace external-secrets \
+            --create-namespace \
+            --set installCRDs=true \
+            --wait --timeout 5m
+
+          # Apply the ClusterSecretStore pointing to AWS Secrets Manager
+          kubectl apply -f infrastructure/k8s/secrets/secret-store.yaml || true
+          echo "✅ External Secrets Operator installed"
+
+      # ── 7. Apply ArgoCD project + ApplicationSet ──────────────────────────
+      - name: Register apps with ArgoCD
+        run: |
+          kubectl apply -n argocd -f infrastructure/k8s/argocd/project.yaml
+          kubectl apply -n argocd -f infrastructure/k8s/argocd/applicationset.yaml
+          echo "✅ ArgoCD apps registered — sync will begin automatically"
+
+      # ── 8. Wait for staging namespace and capture app URLs ────────────────
+      - name: Capture and store app URLs
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          echo "Waiting 90s for ArgoCD to create namespaces and services..."
+          sleep 90
+
+          APP_NAME=$(basename "${{ github.repository }}")
+
+          # Try to get staging ingress / LoadBalancer hostname
+          STAGING_HOST=$(kubectl get svc -n "${APP_NAME}-staging" \
+            -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].hostname}' \
+            2>/dev/null || true)
+
+          PROD_HOST=$(kubectl get svc -n "${APP_NAME}-prod" \
+            -o jsonpath='{.items[?(@.spec.type=="LoadBalancer")].status.loadBalancer.ingress[0].hostname}' \
+            2>/dev/null || true)
+
+          if [ -n "$STAGING_HOST" ]; then
+            gh variable set STAGING_URL --env staging --body "http://${STAGING_HOST}"
+            echo "✅ STAGING_URL = http://${STAGING_HOST}"
+          else
+            echo "⚠️  Staging service not yet ready — update STAGING_URL manually once the app is deployed"
+            gh variable set STAGING_URL --env staging --body "http://REPLACE_AFTER_FIRST_DEPLOY"
+          fi
+
+          if [ -n "$PROD_HOST" ]; then
+            gh variable set PROD_URL --env production --body "http://${PROD_HOST}"
+            echo "✅ PROD_URL = http://${PROD_HOST}"
+          else
+            echo "⚠️  Prod service not yet ready — update PROD_URL manually once the app is deployed"
+            gh variable set PROD_URL --env production --body "http://REPLACE_AFTER_FIRST_DEPLOY"
+          fi
+
+      # ── 9. Summary ────────────────────────────────────────────────────────
+      - name: Bootstrap summary
+        run: |
+          echo ""
+          echo "╔══════════════════════════════════════════════════════════╗"
+          echo "║   ArgoCD Bootstrap Complete                              ║"
+          echo "╚══════════════════════════════════════════════════════════╝"
+          echo ""
+          echo "  ArgoCD UI:   https://${{ steps.argocd_host.outputs.host }}"
+          echo "  Username:    admin"
+          echo "  Cluster:     ${{ steps.cluster.outputs.name }}"
+          echo ""
+          echo "  GitHub secrets written automatically:"
+          echo "    ✅ ARGOCD_SERVER"
+          echo "    ✅ ARGOCD_AUTH_TOKEN"
+          echo ""
+          echo "  The next push to main will trigger a full deploy."
+          echo ""
